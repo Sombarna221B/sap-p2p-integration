@@ -1,0 +1,57 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# .gitignore — SAP BTP P2P Integration Project
+# ═══════════════════════════════════════════════════════════════════════════
+
+# ── Credentials & Secrets (NEVER commit these) ────────────────────────────
+*.env
+.env
+.env.local
+secrets.yml
+credentials.yml
+*password*
+*secret*
+*.key
+*.pem
+*.p12
+*.pfx
+
+# ── SAP Integration Suite Export Archives ─────────────────────────────────
+# iFlow exports contain tenant-specific URLs and credential references
+*.zip
+*.iflw.zip
+*-export.zip
+
+# ── Node.js (if using Newman locally) ─────────────────────────────────────
+node_modules/
+npm-debug.log*
+package-lock.json
+
+# ── Python ────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# ── Test Reports (generated, not tracked) ─────────────────────────────────
+docs/test-report.html
+newman/
+*.html
+
+# ── IDE & OS Files ─────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Postman Environment Files (contain credentials) ───────────────────────
+*.postman_environment.json
+*environment*.json
+
+# ── Logs ──────────────────────────────────────────────────────────────────
+*.log
+logs/

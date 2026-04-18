@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  PurchaseOrder.xsd
+  ═══════════════════════════════════════════════════════════════════════════
+  SAP BTP Integration Suite — P2P iFlow XML Schema Definition
+
+  Purpose  : Defines the structure of the SAP-compatible PurchaseOrder XML
+             produced by the Groovy transformation script. Used by the
+             XML Validator step in the iFlow to enforce schema compliance
+             before the message is forwarded to SAP S/4HANA OData API.
+
+  Author   : Sombarna Basu (Roll No. 2305497)
+  Course   : C_CPE — SAP Integration Suite | KIIT University
+  Version  : 1.0.0
+  Date     : April 2026
+
+  Usage    : Upload this file as an XSD resource in the iFlow artifact.
+             Reference it in the XML Validator step configuration.
+  ═══════════════════════════════════════════════════════════════════════════
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           elementFormDefault="qualified"
+           version="1.0">
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!--  Root Element: PurchaseOrder                                        -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <xs:element name="PurchaseOrder" type="PurchaseOrderType"/>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!--  PurchaseOrder Complex Type                                         -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <xs:complexType name="PurchaseOrderType">
+    <xs:sequence>
+
+      <!-- Company Code — 4-character SAP company code (e.g., 1000) -->
+      <xs:element name="CompanyCode"            type="CompanyCodeType"/>
+
+      <!-- Document Type — SAP PO document type (NB = Standard, FO = Framework) -->
+      <xs:element name="DocumentType"           type="DocumentTypeType"/>
+
+      <!-- Purchasing Organisation — 4-char org code (e.g., 1000) -->
+      <xs:element name="PurchasingOrganization" type="PurchOrgType"/>
+
+      <!-- Purchasing Group — 3-char buyer group code (e.g., 001) -->
+      <xs:element name="PurchasingGroup"        type="PurchGroupType"/>
+
+      <!-- Vendor — SAP vendor number (alphanumeric, max 10 chars) -->
+      <xs:element name="Vendor"                 type="VendorType"/>
+
+      <!-- Document Date — ISO 8601 date (YYYY-MM-DD) -->
+      <xs:element name="DocumentDate"           type="xs:date"/>
+
+      <!-- Delivery Date — ISO 8601 date (YYYY-MM-DD), optional -->
+      <xs:element name="DeliveryDate"           type="xs:date" minOccurs="0"/>
+
+      <!-- PO Line Item(s) — at least one item required -->
+      <xs:element name="Item"                   type="PurchaseOrderItemType"
+                  minOccurs="1" maxOccurs="unbounded"/>
+
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!--  PurchaseOrderItem Complex Type                                     -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <xs:complexType name="PurchaseOrderItemType">
+    <xs:sequence>
+
+      <!-- Material Number — SAP material master number (max 18 chars) -->
+      <xs:element name="Material"          type="MaterialType"/>
+
+      <!-- Short Text — Material description (max 40 chars), optional -->
+      <xs:element name="ShortText"         type="xs:string"         minOccurs="0"/>
+
+      <!-- Quantity — Positive decimal value -->
+      <xs:element name="Quantity"          type="QuantityType"/>
+
+      <!-- Plant — 4-character plant code (e.g., 1100) -->
+      <xs:element name="Plant"             type="PlantType"/>
+
+      <!-- Storage Location — 4-character storage location code -->
+      <xs:element name="StorageLocation"   type="StorageLocationType"/>
+
+      <!-- Net Price Amount — positive decimal (item unit price) -->
+      <xs:element name="NetPriceAmount"    type="AmountType"/>
+
+      <!-- Document Currency — 3-char ISO 4217 currency code (e.g., INR, USD) -->
+      <xs:element name="DocumentCurrency"  type="CurrencyType"/>
+
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!--  Simple Type Definitions                                            -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+
+  <!-- Company Code: exactly 4 alphanumeric characters -->
+  <xs:simpleType name="CompanyCodeType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[A-Z0-9]{4}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Document Type: 2-character SAP PO type code -->
+  <xs:simpleType name="DocumentTypeType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="NB"/>  <!-- Standard Purchase Order -->
+      <xs:enumeration value="FO"/>  <!-- Framework Order -->
+      <xs:enumeration value="UB"/>  <!-- Stock Transport Order -->
+      <xs:enumeration value="ZNB"/> <!-- Custom Standard PO -->
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Purchasing Organisation: 1–4 alphanumeric characters -->
+  <xs:simpleType name="PurchOrgType">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1"/>
+      <xs:maxLength value="4"/>
+      <xs:pattern value="[A-Z0-9]+"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Purchasing Group: 1–3 alphanumeric characters -->
+  <xs:simpleType name="PurchGroupType">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1"/>
+      <xs:maxLength value="3"/>
+      <xs:pattern value="[A-Z0-9]+"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Vendor: max 10 alphanumeric characters (SAP vendor number format) -->
+  <xs:simpleType name="VendorType">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1"/>
+      <xs:maxLength value="10"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Material: max 18 alphanumeric characters (SAP material number) -->
+  <xs:simpleType name="MaterialType">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1"/>
+      <xs:maxLength value="18"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Quantity: positive decimal -->
+  <xs:simpleType name="QuantityType">
+    <xs:restriction base="xs:decimal">
+      <xs:minExclusive value="0"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Plant: exactly 4 alphanumeric characters -->
+  <xs:simpleType name="PlantType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[A-Z0-9]{4}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Storage Location: exactly 4 alphanumeric characters -->
+  <xs:simpleType name="StorageLocationType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[A-Z0-9]{4}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Amount: positive decimal (net price) -->
+  <xs:simpleType name="AmountType">
+    <xs:restriction base="xs:decimal">
+      <xs:minExclusive value="0"/>
+      <xs:totalDigits value="15"/>
+      <xs:fractionDigits value="2"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- Currency: exactly 3 uppercase letters (ISO 4217) -->
+  <xs:simpleType name="CurrencyType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[A-Z]{3}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+</xs:schema>

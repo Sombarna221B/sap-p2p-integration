@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  sample-vendor-payload.xml
+  ═══════════════════════════════════════════════════════════════════════════
+  SAP BTP Integration Suite — P2P iFlow Sample Input Payload
+
+  Purpose  : Sample vendor XML payload representing a Purchase Order
+             submitted by the external vendor portal (TechSupply Pvt. Ltd.)
+             to the SAP BTP iFlow HTTPS endpoint via HTTP POST.
+
+  Author   : Sombarna Basu (Roll No. 2305497)
+  Course   : C_CPE — SAP Integration Suite | KIIT University
+
+  Usage    : Copy this payload into Postman request body (raw XML)
+             and POST to the iFlow endpoint URL.
+
+  iFlow Endpoint Pattern:
+    POST https://<tenant>.it-cpi.cfapps.<region>.hana.ondemand.com/http/p2p-vendor-po
+    Content-Type: application/xml
+    Authorization: Basic <base64(user:password)>
+  ═══════════════════════════════════════════════════════════════════════════
+-->
+<VendorPurchaseOrder>
+
+  <!-- Vendor Identification -->
+  <VendorID>V-1001</VendorID>
+  <VendorName>TechSupply Pvt. Ltd.</VendorName>
+
+  <!-- Order Reference -->
+  <ReferenceNumber>VREF-2026-0042</ReferenceNumber>
+  <OrderDate>2026-04-21</OrderDate>
+  <DeliveryDate>2026-05-10</DeliveryDate>
+
+  <!-- Line Item -->
+  <Item>
+    <LineNumber>1</LineNumber>
+    <MaterialCode>MAT-001</MaterialCode>
+    <Description>Laptop Dell Latitude 5550</Description>
+    <Qty>10</Qty>
+    <PlantCode>1100</PlantCode>
+    <UnitPrice>65000.00</UnitPrice>
+    <Currency>INR</Currency>
+  </Item>
+
+</VendorPurchaseOrder>

@@ -1,0 +1,115 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# .github/workflows/test-iflow.yml
+# ─────────────────────────────────────────────────────────────────────────
+# GitHub Actions CI Pipeline — SAP BTP P2P iFlow Postman Test Runner
+#
+# Purpose  : Automatically runs the Postman test collection against the
+#            deployed SAP BTP iFlow endpoint on every push to main branch
+#            and on every pull request.
+#
+# Author   : Sombarna Basu (Roll No. 2305497)
+# Course   : C_CPE — SAP Integration Suite | KIIT University
+#
+# Pre-requisites (set as GitHub Repository Secrets):
+#   IFLOW_BASE_URL   — full iFlow HTTPS endpoint URL
+#   BTP_USERNAME     — SAP BTP service user username
+#   BTP_PASSWORD     — SAP BTP service user password
+# ═══════════════════════════════════════════════════════════════════════════
+
+name: SAP BTP iFlow Integration Tests
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:   # Allow manual trigger from GitHub Actions tab
+
+jobs:
+  run-postman-tests:
+    name: Run P2P iFlow Tests (Newman)
+    runs-on: ubuntu-latest
+
+    steps:
+      # ── Step 1: Checkout repository ──────────────────────────────────────
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ── Step 2: Install Node.js ───────────────────────────────────────────
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # ── Step 3: Install Newman (Postman CLI runner) ───────────────────────
+      - name: Install Newman and HTML reporter
+        run: |
+          npm install -g newman
+          npm install -g newman-reporter-htmlextra
+
+      # ── Step 4: Validate Groovy scripts exist ─────────────────────────────
+      - name: Validate project structure
+        run: |
+          echo "Checking required files..."
+          test -f src/scripts/TransformVendorXML.groovy   && echo "✓ TransformVendorXML.groovy"
+          test -f src/scripts/HandleException.groovy       && echo "✓ HandleException.groovy"
+          test -f src/schemas/PurchaseOrder.xsd            && echo "✓ PurchaseOrder.xsd"
+          test -f src/payloads/sample-vendor-payload.xml   && echo "✓ sample-vendor-payload.xml"
+          test -f src/postman/P2P-iFlow-Tests.postman_collection.json && echo "✓ Postman collection"
+
+      # ── Step 5: Run Newman tests against deployed iFlow ───────────────────
+      # (Only runs if IFLOW_BASE_URL secret is configured)
+      - name: Run Postman tests via Newman
+        if: ${{ env.IFLOW_BASE_URL != '' }}
+        env:
+          IFLOW_BASE_URL: ${{ secrets.IFLOW_BASE_URL }}
+          BTP_USERNAME:   ${{ secrets.BTP_USERNAME }}
+          BTP_PASSWORD:   ${{ secrets.BTP_PASSWORD }}
+        run: |
+          newman run src/postman/P2P-iFlow-Tests.postman_collection.json \
+            --env-var "baseUrl=$IFLOW_BASE_URL" \
+            --env-var "username=$BTP_USERNAME"  \
+            --env-var "password=$BTP_PASSWORD"  \
+            --reporters cli,htmlextra            \
+            --reporter-htmlextra-export docs/test-report.html \
+            --timeout-request 30000
+
+      # ── Step 6: Validate XSD schema is well-formed ───────────────────────
+      - name: Validate XSD schema syntax
+        run: |
+          python3 -c "
+          import xml.etree.ElementTree as ET
+          try:
+              ET.parse('src/schemas/PurchaseOrder.xsd')
+              print('✓ PurchaseOrder.xsd is well-formed XML')
+          except ET.ParseError as e:
+              print(f'✗ XSD parse error: {e}')
+              exit(1)
+          "
+
+      # ── Step 7: Validate sample payloads are well-formed XML ─────────────
+      - name: Validate XML payloads
+        run: |
+          python3 -c "
+          import xml.etree.ElementTree as ET, os
+          payloads = [
+            'src/payloads/sample-vendor-payload.xml',
+            'src/payloads/expected-sap-po-output.xml'
+          ]
+          for f in payloads:
+              try:
+                  ET.parse(f)
+                  print(f'✓ {f} is well-formed')
+              except ET.ParseError as e:
+                  print(f'✗ {f} parse error: {e}')
+                  exit(1)
+          "
+
+      # ── Step 8: Upload test report as artifact ────────────────────────────
+      - name: Upload Newman HTML test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iflow-test-report
+          path: docs/test-report.html
+          retention-days: 30

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  expected-sap-po-output.xml
+  ═══════════════════════════════════════════════════════════════════════════
+  SAP BTP Integration Suite — P2P iFlow Expected Transformation Output
+
+  Purpose  : This file shows the expected SAP-compatible PurchaseOrder XML
+             that the Groovy script produces after transforming the vendor
+             payload. This XML is sent to SAP S/4HANA via the OData
+             Receiver Adapter (API_PURCHASEORDER_PROCESS_SRV).
+
+  Author   : Sombarna Basu (Roll No. 2305497)
+  Course   : C_CPE — SAP Integration Suite | KIIT University
+
+  Use this file to:
+    1. Verify the Groovy transformation output manually.
+    2. As a reference for XSD schema validation testing.
+    3. As a static mock response for unit testing the XML Validator step.
+  ═══════════════════════════════════════════════════════════════════════════
+-->
+<PurchaseOrder>
+
+  <!-- SAP Organisational Elements (defaulted by Groovy script) -->
+  <CompanyCode>1000</CompanyCode>
+  <DocumentType>NB</DocumentType>
+  <PurchasingOrganization>1000</PurchasingOrganization>
+  <PurchasingGroup>001</PurchasingGroup>
+
+  <!-- Vendor & Date (mapped from vendor XML) -->
+  <Vendor>V-1001</Vendor>
+  <DocumentDate>2026-04-21</DocumentDate>
+  <DeliveryDate>2026-05-10</DeliveryDate>
+
+  <!-- PO Line Item (mapped from vendor XML) -->
+  <Item>
+    <Material>MAT-001</Material>
+    <ShortText>Laptop Dell Latitude 5550</ShortText>
+    <Quantity>10</Quantity>
+    <Plant>1100</Plant>
+    <StorageLocation>0001</StorageLocation>
+    <NetPriceAmount>65000.00</NetPriceAmount>
+    <DocumentCurrency>INR</DocumentCurrency>
+  </Item>
+
+</PurchaseOrder>

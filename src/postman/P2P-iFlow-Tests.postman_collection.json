@@ -1,0 +1,204 @@
+{
+  "info": {
+    "name": "SAP BTP P2P Integration — iFlow Test Suite",
+    "_postman_id": "sap-p2p-iflow-tests-v1",
+    "description": "Postman collection for end-to-end testing of the SAP BTP Integration Suite P2P iFlow.\n\nAuthor   : Sombarna Basu (Roll No. 2305497)\nCourse   : C_CPE — SAP Integration Suite | KIIT University\nVersion  : 1.0.0\n\nPre-requisites:\n  1. Set the 'baseUrl' collection variable to your iFlow endpoint URL.\n  2. Set 'username' and 'password' to your BTP service user credentials.\n  3. Deploy the P2P iFlow in SAP Integration Suite before running tests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://<your-tenant>.it-cpi.cfapps.<region>.hana.ondemand.com/http/p2p-vendor-po",
+      "description": "iFlow HTTPS endpoint URL — copy from SAP Integration Suite Monitor > Endpoints tab"
+    },
+    {
+      "key": "username",
+      "value": "<your-btp-service-user>",
+      "description": "BTP service user with iFlow execute permission"
+    },
+    {
+      "key": "password",
+      "value": "<your-password>",
+      "description": "BTP service user password",
+      "type": "secret"
+    }
+  ],
+
+  "auth": {
+    "type": "basic",
+    "basic": [
+      { "key": "username", "value": "{{username}}", "type": "string" },
+      { "key": "password", "value": "{{password}}", "type": "string" }
+    ]
+  },
+
+  "item": [
+
+    {
+      "name": "01 — Health Check (GET Endpoint)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}", "host": ["{{baseUrl}}"] },
+        "description": "Verifies the iFlow endpoint is accessible and the HTTP Sender Adapter is running. Expected: HTTP 405 Method Not Allowed (confirms endpoint exists but GET is not accepted for processing — POST is required)."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "// Endpoint exists if we get 4xx (405) rather than connection refused",
+              "pm.test('Endpoint is reachable', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200, 405, 401, 403]);",
+              "});",
+              "console.log('Health check response code:', pm.response.code);"
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "02 — Happy Path: Valid PO Payload",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/xml" },
+          { "key": "Accept",       "value": "application/xml" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<VendorPurchaseOrder>\n  <VendorID>V-1001</VendorID>\n  <VendorName>TechSupply Pvt. Ltd.</VendorName>\n  <ReferenceNumber>VREF-2026-0042</ReferenceNumber>\n  <OrderDate>2026-04-21</OrderDate>\n  <DeliveryDate>2026-05-10</DeliveryDate>\n  <Item>\n    <LineNumber>1</LineNumber>\n    <MaterialCode>MAT-001</MaterialCode>\n    <Description>Laptop Dell Latitude 5550</Description>\n    <Qty>10</Qty>\n    <PlantCode>1100</PlantCode>\n    <UnitPrice>65000.00</UnitPrice>\n    <Currency>INR</Currency>\n  </Item>\n</VendorPurchaseOrder>",
+          "options": { "raw": { "language": "xml" } }
+        },
+        "url": { "raw": "{{baseUrl}}", "host": ["{{baseUrl}}"] },
+        "description": "Sends a well-formed vendor PO XML payload. Expected: HTTP 200 OK with SAP PO number in response body."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('Response time < 10 seconds', function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(10000);",
+              "});",
+              "",
+              "pm.test('Response contains PO confirmation', function () {",
+              "    // Adjust assertion based on actual S/4HANA response structure",
+              "    pm.expect(pm.response.text()).to.not.be.empty;",
+              "});",
+              "",
+              "console.log('Happy path response:', pm.response.text());"
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "03 — High-Value PO (> INR 5,00,000)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/xml" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<VendorPurchaseOrder>\n  <VendorID>V-1001</VendorID>\n  <VendorName>TechSupply Pvt. Ltd.</VendorName>\n  <ReferenceNumber>VREF-2026-HV-001</ReferenceNumber>\n  <OrderDate>2026-04-21</OrderDate>\n  <DeliveryDate>2026-05-15</DeliveryDate>\n  <Item>\n    <LineNumber>1</LineNumber>\n    <MaterialCode>MAT-002</MaterialCode>\n    <Description>Server Dell PowerEdge R750</Description>\n    <Qty>2</Qty>\n    <PlantCode>1100</PlantCode>\n    <UnitPrice>350000.00</UnitPrice>\n    <Currency>INR</Currency>\n  </Item>\n</VendorPurchaseOrder>",
+          "options": { "raw": { "language": "xml" } }
+        },
+        "url": { "raw": "{{baseUrl}}", "host": ["{{baseUrl}}"] },
+        "description": "PO value = 2 × 350,000 = INR 7,00,000 — exceeds the INR 5L routing threshold. The Router step should activate the high-value PO branch. Expected: HTTP 200 OK."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('High-value PO processed successfully', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "console.log('High-value PO response:', pm.response.text());"
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "04 — Negative Test: Missing VendorID",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/xml" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<VendorPurchaseOrder>\n  <!-- VendorID deliberately omitted to trigger validation/transformation error -->\n  <ReferenceNumber>VREF-2026-NEG-001</ReferenceNumber>\n  <OrderDate>2026-04-21</OrderDate>\n  <Item>\n    <MaterialCode>MAT-001</MaterialCode>\n    <Qty>5</Qty>\n    <PlantCode>1100</PlantCode>\n    <UnitPrice>10000.00</UnitPrice>\n    <Currency>INR</Currency>\n  </Item>\n</VendorPurchaseOrder>",
+          "options": { "raw": { "language": "xml" } }
+        },
+        "url": { "raw": "{{baseUrl}}", "host": ["{{baseUrl}}"] },
+        "description": "Sends a payload with missing VendorID to validate that the Exception Subprocess returns a structured JSON error response. Expected: HTTP 500 with JSON error body."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Error returns HTTP 500', function () {",
+              "    pm.response.to.have.status(500);",
+              "});",
+              "",
+              "pm.test('Error response is JSON', function () {",
+              "    pm.response.to.have.header('Content-Type', 'application/json');",
+              "});",
+              "",
+              "pm.test('Error response has status field', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json).to.have.property('status', 'ERROR');",
+              "});",
+              "",
+              "console.log('Negative test error response:', pm.response.text());"
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "05 — Negative Test: Malformed XML",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/xml" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "This is NOT valid XML — testing parser error handling in the iFlow.",
+          "options": { "raw": { "language": "text" } }
+        },
+        "url": { "raw": "{{baseUrl}}", "host": ["{{baseUrl}}"] },
+        "description": "Sends a non-XML body to verify that the iFlow's Groovy script catches the XmlSlurper parse exception and routes to the Exception Subprocess. Expected: HTTP 500 with TRANSFORMATION_ERROR category in JSON response."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Malformed XML returns HTTP 500', function () {",
+              "    pm.response.to.have.status(500);",
+              "});",
+              "console.log('Malformed XML response:', pm.response.text());"
+            ]
+          }
+        }
+      ]
+    }
+
+  ]
+}

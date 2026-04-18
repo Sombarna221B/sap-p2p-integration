@@ -1,0 +1,163 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# iflow-config.yml
+# ─────────────────────────────────────────────────────────────────────────
+# SAP BTP Integration Suite — P2P iFlow Configuration Reference
+#
+# Purpose  : Documents all adapter, step, and security configurations for
+#            the P2P Vendor PO iFlow. Use this as a reference guide when
+#            setting up or re-creating the iFlow in SAP Integration Suite.
+#
+# Author   : Sombarna Basu (Roll No. 2305497)
+# Course   : C_CPE — SAP Integration Suite | KIIT University
+# Version  : 1.0.0
+# Date     : April 2026
+#
+# NOTE: This YAML is a human-readable configuration reference, not a
+#       deployable artifact. Actual iFlow deployment uses SAP's .iflw
+#       format exported from Integration Suite.
+# ═══════════════════════════════════════════════════════════════════════════
+
+iflow:
+  name: "P2P_VendorPO_Integration"
+  description: "End-to-end Procure-to-Pay integration — Vendor Portal to SAP S/4HANA"
+  version: "1.0.0"
+  package: "Capstone Project Integration Package"
+  author: "Sombarna Basu"
+  created: "2026-04-21"
+
+# ─────────────────────────────────────────────────────────────────────────
+# Sender Adapter — HTTP (Inbound)
+# ─────────────────────────────────────────────────────────────────────────
+sender_adapter:
+  type: "HTTP"
+  protocol: "HTTPS"
+  method: "POST"
+  endpoint_path: "/p2p-vendor-po"
+  authentication:
+    type: "Basic"
+    credential_alias: "VendorPortalCredentials"  # Stored in BTP Security Material
+  message_format: "application/xml"
+  csrf_protection: true
+  request_timeout_ms: 30000
+  response_format: "application/xml"
+
+# ─────────────────────────────────────────────────────────────────────────
+# Processing Steps (in order of execution)
+# ─────────────────────────────────────────────────────────────────────────
+steps:
+
+  - step: 1
+    type: "ContentModifier"
+    name: "Set Headers and Properties"
+    description: "Sets processing headers and exchange properties for traceability"
+    message_headers:
+      - name: "Content-Type"
+        value: "application/xml"
+        type: "constant"
+      - name: "SAP-Client"
+        value: "100"
+        type: "constant"
+    exchange_properties:
+      - name: "CorrelationID"
+        value: "${xpath(//ReferenceNumber)}"
+        type: "xpath"
+        description: "Vendor PO reference number for end-to-end tracing"
+      - name: "ProcessingTimestamp"
+        value: "${date:now:yyyy-MM-dd'T'HH:mm:ss}"
+        type: "expression"
+
+  - step: 2
+    type: "GroovyScript"
+    name: "Transform Vendor XML"
+    description: "Maps vendor XML fields to SAP PurchaseOrder XML format"
+    script_file: "TransformVendorXML.groovy"
+    function_name: "processData"
+    script_language: "Groovy"
+    groovy_version: "2.4"
+
+  - step: 3
+    type: "XMLValidator"
+    name: "Validate SAP PO Schema"
+    description: "Validates transformed XML against PurchaseOrder XSD schema"
+    schema_file: "PurchaseOrder.xsd"
+    on_validation_failure: "route_to_exception"
+
+  - step: 4
+    type: "Router"
+    name: "Route by PO Value"
+    description: "Routes high-value POs (> INR 5L) to notification branch"
+    routes:
+      - name: "HighValuePO"
+        condition: "${property.poValue} > 500000"
+        description: "PO value exceeds INR 5,00,000 — approval notification required"
+      - name: "StandardPO"
+        condition: "default"
+        description: "Standard PO — proceed directly to OData receiver"
+
+  - step: 5
+    type: "ODataReceiver"
+    name: "Create PO in SAP S/4HANA"
+    description: "Sends SAP PurchaseOrder XML to S/4HANA via OData v2 API"
+    odata_version: "v2"
+    service: "API_PURCHASEORDER_PROCESS_SRV"
+    entity_set: "A_PurchaseOrder"
+    operation: "POST"
+    authentication:
+      type: "Basic"
+      credential_alias: "S4HANA_SystemCredentials"  # Stored in BTP Security Material
+    response_handling:
+      extract_field: "PurchaseOrder"
+      set_property: "CreatedPONumber"
+
+# ─────────────────────────────────────────────────────────────────────────
+# Exception Subprocess Configuration
+# ─────────────────────────────────────────────────────────────────────────
+exception_subprocess:
+  name: "P2P Error Handler"
+  error_scope: "IntegrationProcess"
+  steps:
+    - type: "GroovyScript"
+      script_file: "HandleException.groovy"
+      function_name: "handleError"
+    - type: "MessageReturn"
+      http_status: 500
+      content_type: "application/json"
+
+# ─────────────────────────────────────────────────────────────────────────
+# Security Material (configured in BTP Cockpit — not stored here)
+# ─────────────────────────────────────────────────────────────────────────
+security_material:
+  - alias: "VendorPortalCredentials"
+    type: "User Credentials"
+    description: "BTP service user for vendor portal → iFlow authentication"
+    note: "Configure in SAP Integration Suite > Monitor > Security Material"
+
+  - alias: "S4HANA_SystemCredentials"
+    type: "User Credentials"
+    description: "S/4HANA technical user for iFlow → S/4HANA OData API calls"
+    note: "S/4HANA user must have MM-PUR purchase order creation authorizations"
+
+# ─────────────────────────────────────────────────────────────────────────
+# SAP S/4HANA Target System Configuration
+# ─────────────────────────────────────────────────────────────────────────
+target_system:
+  name: "KIIT_S4HANA_Production"
+  type: "SAP S/4HANA"
+  odata_base_url: "https://<s4hana-host>:<port>/sap/opu/odata/sap"
+  client: "100"
+  language: "EN"
+
+# ─────────────────────────────────────────────────────────────────────────
+# Fictitious Company Configuration (KIIT Corporation)
+# ─────────────────────────────────────────────────────────────────────────
+company_config:
+  company_name: "KIIT Corporation"
+  company_code: "1000"
+  plant: "1100"
+  plant_name: "KIIT Manufacturing Plant — Bhubaneswar"
+  storage_location: "0001"
+  purchasing_org: "1000"
+  purchasing_group: "001"
+  default_document_type: "NB"
+  default_currency: "INR"
+  po_value_routing_threshold: 500000   # INR 5,00,000
